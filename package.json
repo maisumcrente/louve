@@ -1,6 +1,6 @@
 {
   "name": "playback-engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Playback Engine MVP com Electron + React + Tailwind + Socket.IO",
   "main": "electron/main.js",
   "author": "",

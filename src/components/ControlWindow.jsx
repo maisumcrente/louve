@@ -5,6 +5,7 @@ import { useEngineStore } from '../store/useEngineStore';
 import { useEngineSync } from '../useEngineSync';
 import { shortName, toFileUrl } from '../utils/videoPath';
 import { LiveView } from './LiveView';
+import { useMobileStage } from '../useMobileStage';
 
 function PreviewCard({ title, src, highlight }) {
   const [progress, setProgress] = useState(0);
@@ -53,6 +54,7 @@ function formatTime(seconds) {
 export function ControlWindow({ mobile = false }) {
   useEngineSync();
   const mobileSocketRef = useRef(null);
+  const { stageOpen, openStage, closeStage } = useMobileStage();
 
   const {
     playlist,
@@ -171,6 +173,13 @@ export function ControlWindow({ mobile = false }) {
     mobileSocketRef.current?.emit('command', { type: 'set-volume', volume: nextVolume });
   }
 
+  function changeVolumeBy(step) {
+    const nextValue = Math.min(1, Math.max(0, Math.round((uiVolume + step) * 100) / 100));
+    setPendingVolume(nextValue);
+    setUiVolume(nextValue);
+    setVolumeValue(nextValue);
+  }
+
   async function seekCurrentVideo(nextTime) {
     if (window.playbackApi) {
       await window.playbackApi.seekCurrent(nextTime);
@@ -194,18 +203,128 @@ export function ControlWindow({ mobile = false }) {
 
         <div className="flex-1 flex flex-col justify-center gap-6 max-w-md mx-auto w-full pb-8">
           {/* Playback ao vivo */}
-          <div>
-            <LiveView />
-            <div className="mt-3 h-2 overflow-hidden rounded bg-zinc-700">
-              <div
-                className="h-full bg-emerald-400"
-                style={{ width: `${duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0}%` }}
-              />
+          {/* O LiveView fica no mesmo lugar da árvore para o vídeo não recarregar ao abrir a tela cheia. */}
+          <div className={stageOpen ? 'mobile-stage' : ''}>
+            <div className={stageOpen ? 'flex min-w-0 flex-1 flex-col' : ''}>
+              <div className={stageOpen ? 'mobile-stage-area' : ''}>
+                <div className={stageOpen ? 'mobile-stage-video' : ''}>
+                  <LiveView />
+                </div>
+              </div>
+              <div className={`h-2 shrink-0 overflow-hidden rounded bg-zinc-700 ${stageOpen ? 'mt-1' : 'mt-3'}`}>
+                <div
+                  className="h-full bg-emerald-400"
+                  style={{ width: `${duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0}%` }}
+                />
+              </div>
+              <div className="mt-1 flex justify-between gap-3 text-xs tabular-nums text-zinc-400">
+                <span>{formatTime(currentTime)}</span>
+                {stageOpen && <span className="truncate text-amber-400">Próximo: {nextSrc ? shortName(nextSrc) : 'nenhum'}</span>}
+                <span>{formatTime(duration)}</span>
+              </div>
             </div>
-            <div className="mt-1 flex justify-between text-xs tabular-nums text-zinc-400">
-              <span>{formatTime(currentTime)}</span>
-              <span>{formatTime(duration)}</span>
-            </div>
+
+            {stageOpen ? (
+              <aside className="mobile-stage-controls">
+                <button onClick={closeStage} className="border border-zinc-700 text-zinc-300 active:bg-zinc-800">
+                  Sair da tela cheia
+                </button>
+                {outputOpen ? (
+                  <div>
+                    <button
+                      onClick={() => sendCommand('go')}
+                      disabled={isTransitioning || !nextSrc}
+                      className="bg-sky-500 text-black active:bg-sky-400"
+                    >
+                      GO
+                    </button>
+                    <button
+                      onClick={() => sendCommand('cut')}
+                      disabled={isTransitioning || !nextSrc}
+                      className="bg-rose-500 text-black active:bg-rose-400"
+                    >
+                      CORTE
+                    </button>
+                  </div>
+                ) : (
+                  <button onClick={togglePresentation} className="bg-violet-500 text-black active:bg-violet-400">
+                    Apresentar
+                  </button>
+                )}
+                <div>
+                  <button
+                    onClick={() => sendCommand('previous')}
+                    disabled={playlist.length < 2 || isTransitioning}
+                    className="bg-zinc-800 active:bg-zinc-700"
+                  >
+                    Anterior
+                  </button>
+                  <button
+                    onClick={() => sendCommand('next')}
+                    disabled={playlist.length < 2 || isTransitioning}
+                    className="bg-zinc-800 active:bg-zinc-700"
+                  >
+                    Próximo
+                  </button>
+                </div>
+                <div>
+                  <button
+                    onClick={() => sendCommand('restart')}
+                    disabled={!currentSrc || isTransitioning}
+                    className="bg-emerald-500 text-black active:bg-emerald-400"
+                  >
+                    INÍCIO
+                  </button>
+                  <button
+                    onClick={() => sendCommand('toggle-play')}
+                    disabled={!currentSrc || isTransitioning}
+                    className="border-2 border-zinc-600 active:bg-zinc-800"
+                  >
+                    {status === 'playing' ? 'STOP' : 'PLAY'}
+                  </button>
+                </div>
+                <button
+                  onClick={() => sendCommand('blackout')}
+                  className={blackout ? 'bg-zinc-100 text-black' : 'bg-zinc-800 active:bg-zinc-700'}
+                >
+                  {blackout ? 'Restaurar Tela' : 'Tela em Branco'}
+                </button>
+                <button
+                  onClick={() => sendCommand('toggle-bg-music')}
+                  disabled={!bgMusic}
+                  className={isBgMusicPlaying ? 'bg-emerald-500 text-black' : 'bg-zinc-800 active:bg-zinc-700'}
+                >
+                  Fundo Musical
+                </button>
+                {/* Botões em vez de barra: com a tela girada pelo CSS, arrastar a barra não funciona. */}
+                <div>
+                  <button
+                    onClick={() => changeVolumeBy(-0.05)}
+                    disabled={uiVolume <= 0}
+                    className="bg-zinc-800 active:bg-zinc-700"
+                    aria-label="Diminuir volume"
+                  >
+                    Vol −
+                  </button>
+                  <button
+                    onClick={() => changeVolumeBy(0.05)}
+                    disabled={uiVolume >= 1}
+                    className="bg-zinc-800 active:bg-zinc-700"
+                    aria-label="Aumentar volume"
+                  >
+                    Vol +
+                  </button>
+                </div>
+                <p className="text-center text-xs tabular-nums text-zinc-400">Volume: {Math.round(uiVolume * 100)}%</p>
+              </aside>
+            ) : (
+              <button
+                onClick={openStage}
+                className="mt-3 w-full rounded-2xl border border-zinc-700 bg-zinc-900 p-4 text-base font-bold active:bg-zinc-800"
+              >
+                Tela cheia
+              </button>
+            )}
           </div>
 
           {/* Status dos vídeos */}

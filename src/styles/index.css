@@ -12,3 +12,79 @@ body,
 * {
   box-sizing: border-box;
 }
+
+/* Tela cheia do celular: apresentação à esquerda, controles à direita. */
+.mobile-stage {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 10px;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: #000;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Celular em pé e sem como travar a orientação: deita a tela girando 90 graus. */
+@media (orientation: portrait) {
+  .mobile-stage {
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    padding: max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-top));
+    transform-origin: top left;
+    transform: translateX(100vw) rotate(90deg);
+  }
+}
+
+.mobile-stage-area {
+  container-type: size;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-stage-video {
+  width: min(100cqw, 100cqh * 16 / 9);
+}
+
+.mobile-stage-controls {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  width: clamp(170px, 25%, 280px);
+  overflow-y: auto;
+}
+
+.mobile-stage-controls > button,
+.mobile-stage-controls > div {
+  flex: 1 0 36px;
+  max-height: 72px;
+}
+
+.mobile-stage-controls > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.mobile-stage-controls button {
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.mobile-stage-controls button:disabled {
+  opacity: 0.4;
+}
